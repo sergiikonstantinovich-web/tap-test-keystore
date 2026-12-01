@@ -1,4 +1,4 @@
-name: Build and Sign for RuStore
+name: Build Sky Survivor for RuStore
 
 on:
   workflow_dispatch:
@@ -24,6 +24,11 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Install ImageMagick for icons
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y imagemagick
+
       - name: Restore keystore from secret
         run: |
           if [ -z "${{ secrets.KEYSTORE_BASE64 }}" ]; then
@@ -40,13 +45,47 @@ jobs:
 
       - name: Prepare web assets and Capacitor
         run: |
+          rm -rf www
           mkdir -p www
-          cp index.html www/
+
+          [ -f index.html ] && cp index.html www/
+          [ -f style.css ] && cp style.css www/
+          [ -d assets ] && cp -r assets www/
+          [ -d audio ] && cp -r audio www/
+          [ -d src ] && cp -r src www/
 
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init "Tap Test" "ru.test.tapcounter" --web-dir=www
           npx cap add android
           npx cap sync android
+
+      - name: Generate Android launcher icons from resources/icon.png
+        run: |
+          if [ -f "resources/icon.png" ]; then
+            RES="android/app/src/main/res"
+            convert "resources/icon.png" -resize 48x48   "$RES/mipmap-mdpi/ic_launcher.png"
+            convert "resources/icon.png" -resize 72x72   "$RES/mipmap-hdpi/ic_launcher.png"
+            convert "resources/icon.png" -resize 96x96   "$RES/mipmap-xhdpi/ic_launcher.png"
+            convert "resources/icon.png" -resize 144x144 "$RES/mipmap-xxhdpi/ic_launcher.png"
+            convert "resources/icon.png" -resize 192x192 "$RES/mipmap-xxxhdpi/ic_launcher.png"
+
+            cp "$RES/mipmap-mdpi/ic_launcher.png"   "$RES/mipmap-mdpi/ic_launcher_round.png"
+            cp "$RES/mipmap-hdpi/ic_launcher.png"   "$RES/mipmap-hdpi/ic_launcher_round.png"
+            cp "$RES/mipmap-xhdpi/ic_launcher.png"  "$RES/mipmap-xhdpi/ic_launcher_round.png"
+            cp "$RES/mipmap-xxhdpi/ic_launcher.png" "$RES/mipmap-xxhdpi/ic_launcher_round.png"
+            cp "$RES/mipmap-xxxhdpi/ic_launcher.png" "$RES/mipmap-xxxhdpi/ic_launcher_round.png"
+            echo "Launcher icons generated from resources/icon.png!"
+          else
+            echo "WARNING: resources/icon.png not found, using default Capacitor icon."
+          fi
+
+      - name: Bump versionCode for updates
+        run: |
+          BUILD_GRADLE="android/app/build.gradle"
+          NEW_CODE="${{ github.run_number }}"
+          NEW_NAME="1.0.${{ github.run_number }}"
+          sed -i "s/versionCode [0-9]*/versionCode ${NEW_CODE}/" "$BUILD_GRADLE"
+          sed -i "s/versionName \"[^\"]*\"/versionName \"${NEW_NAME}\"/" "$BUILD_GRADLE"
+          echo "Updated versionCode=${NEW_CODE}, versionName=${NEW_NAME}"
 
       - name: Build AAB and APK
         run: |
@@ -83,7 +122,7 @@ jobs:
       - name: Upload Release Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: rustore-release-files
+          name: sky-survivor-release
           path: |
             android/app/build/outputs/bundle/release/*.aab
             android/app/build/outputs/apk/release/app-release-signed.apk

@@ -1,0 +1,971 @@
+/* Убираем квадратное выделение при тапе на смартфонах */
+* {
+    -webkit-tap-highlight-color: transparent;
+    outline: none !important;
+}
+
+/* Красим фон страницы в цвет игры, чтобы скрыть серую навигацию */
+html, body {
+    margin: 0;
+    padding: 0;
+    background-color: #111;
+    color: #fff;
+    font-family: sans-serif;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+}
+
+.stats-panel {
+    display: flex;
+    justify-content: space-around;
+    background: #222;
+    padding: 15px 5px;
+    border-bottom: 3px solid #ffd700;
+    font-size: 18px;
+    font-weight: bold;
+    z-index: 10;
+}
+
+.game-container {
+    flex-grow: 1;
+    position: relative;
+    width: 100%;
+    background-image: url('assets/bg.png');
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* ======================================================== */
+/* НОВЫЙ ИНТЕРФЕЙС: АПГРЕЙДЫ, ПОЛОСКА ХП И ПАУЗА ПО БОКАМ   */
+/* ======================================================== */
+
+/* Общий чистый стиль для верхних игровых кнопок (без рамок и фонов) */
+.ui-icon-btn {
+    position: absolute;
+    top: 10px;
+    width: 45px;
+    height: 45px;
+    background: transparent;
+    border: none;
+    font-size: 28px;
+    cursor: pointer;
+    z-index: 50;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+    text-shadow: 0 0 5px currentColor;
+    transition: all 0.2s ease;
+}
+
+/* Кнопка исследований (стрелочка) — строго СЛЕВА */
+.research-pos {
+    left: 15px;
+    color: #00ffcc;
+    text-shadow: 0 0 10px #00ffcc, 0 0 20px #00ffcc;
+}
+
+.research-pos:active {
+    transform: scale(0.9);
+    text-shadow: 0 0 20px #00ffcc, 0 0 30px #00ffcc;
+}
+
+/* Кнопка паузы — СПРАВА */
+.pause-pos {
+    right: 15px;
+    color: #ffaa00;
+    text-shadow: 0 0 10px #ffaa00, 0 0 20px #ffaa00;
+}
+
+.pause-pos:active {
+    transform: scale(0.9);
+    text-shadow: 0 0 20px #ffaa00, 0 0 30px #ffaa00;
+}
+/* Пульсация для кнопки исследований */
+.research-pos {
+    animation: researchPulse 2s ease-in-out infinite;
+}
+
+@keyframes researchPulse {
+    0% {
+        text-shadow: 0 0 5px #00ffcc, 0 0 10px #00ffcc;
+    }
+    100% {
+        text-shadow: 0 0 15px #00ffcc, 0 0 25px #00ffcc, 0 0 35px #00ffcc;
+    }
+}
+
+/* Вытянутая полоска ХП в стиле Lamar — идеально зажата между кнопками */
+.hp-bar-container {
+    position: absolute;
+    top: 20px;          /* Выравнивание по центру относительно кнопок */
+    left: 70px;         /* Отступ от левой стрелочки апгрейдов */
+    right: 70px;        /* Отступ от правой кнопки паузы */
+    height: 22px;       /* Вытянутая, аккуратная форма */
+    background: rgba(0, 0, 0, 0.5); /* Темная подложка */
+    border: 2px solid #ffffff;
+    border-radius: 11px; /* Закругленные края в стиле Lamar */
+    overflow: hidden;
+    z-index: 40;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+}
+
+/* Динамическое заполнение полосы здоровья */
+.hp-bar-fill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, #ff4b4b, #ff2222); /* Сочный красный градиент */
+    box-shadow: 0 0 8px #ff4b4b;
+    transition: width 0.2s ease-out; /* Плавное убывание здоровья */
+}
+
+/* ======================================================== */
+
+.action-panel {
+    padding: 15px;
+    background: #222;
+    border-top: 2px solid #333;
+    display: flex;
+    justify-content: center;
+    z-index: 10;
+}
+
+.rok-btn {
+    background: linear-gradient(180deg, #ffb300, #ff8f00);
+    border: 2px solid #ff6f00;
+    border-radius: 10px;
+    color: white;
+    padding: 12px 24px;
+    font-size: 16px;
+    font-weight: bold;
+    text-shadow: 1px 1px 2px rgba(0,0,0,0.6);
+    box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    width: 100%;
+    max-width: 300px;
+}
+
+.rok-btn:active {
+    background: linear-gradient(180deg, #ff8f00, #ff6f00);
+}
+
+/* Окно паузы поверх игры */
+.overlay-screen {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7); /* Затемнение */
+    backdrop-filter: blur(4px); /* Размытие заднего фона */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    transition: opacity 0.2s;
+}
+
+.pause-content {
+    text-align: center;
+    color: #fff;
+}
+
+.pause-content h2 {
+    font-size: 28px;
+    color: #ffd700;
+    margin-bottom: 10px;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+}
+
+.pause-content p {
+    font-size: 16px;
+    color: #aaa;
+}
+
+/* Класс-заглушка для скрытия элементов */
+.hidden {
+    display: none !important;
+    pointer-events: none !important;
+}
+
+/* Эффект заморозки для контейнера полоски (иней/свечение вокруг) */
+.hp-bar-container.frozen-active {
+    border-color: #00d2ff;
+    box-shadow: 0 0 15px rgba(0, 210, 255, 0.8);
+    transition: all 0.3s ease;
+}
+
+/* Ледяной неоново-голубой градиент для самого заполнения ХП */
+.hp-bar-fill.frozen-fill {
+    background: linear-gradient(90deg, #00f0ff, #00a8ff) !important;
+    box-shadow: 0 0 10px #00f0ff !important;
+}
+
+
+
+
+/* Модификация экрана лаборатории под вертикальное дерево */
+#research-screen .pause-content {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    background: rgba(10, 10, 15, 0.98) !important;
+    border: none !important;
+    border-radius: 0 !important;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+}
+
+/* Скролл-бокс строго по оси Y, защищен от провалов */
+.tech-tree-scroll-wrapper {
+    flex-grow: 1;
+    overflow-y: auto; 
+    overflow-x: hidden; 
+    -webkit-overflow-scrolling: touch;
+    padding: 10px 0px 40px 0px; 
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Компактная кнопка-плитка исследования */
+.tech-node-btn {
+    width: 76px;
+    height: 54px;
+    background: linear-gradient(135deg, #2b2b36, #1f1f26);
+    border: 2px solid #4e4e5a;
+    border-radius: 6px;
+    color: #fff;
+    font-family: sans-serif;
+    cursor: pointer;
+    box-shadow: 0 3px 5px rgba(0,0,0,0.6);
+    transition: all 0.1s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    padding: 2px;
+}
+
+/* Стили текста внутри плитки */
+.tech-node-btn .node-label {
+    font-size: 9px;
+    font-weight: bold;
+    line-height: 1.1;
+    margin-bottom: 2px;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tech-node-btn .node-cost {
+    font-size: 8px;
+    color: #ffd700;
+}
+
+/* Эффект нажатия */
+.tech-node-btn:active {
+    transform: scale(0.95);
+    border-color: #ffd700;
+    background: #3a3a4a;
+}
+
+
+
+/* Контейнер для комбо-ранга под полоской ХП */
+.combo-container {
+    position: absolute;
+    top: 45px;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    z-index: 10;
+    pointer-events: none;
+    font-family: 'Impact', 'Arial Black', sans-serif;
+    font-weight: bold; /* Подстраховка для дефолтных шрифтов */
+    text-transform: uppercase;
+    font-style: italic;
+}
+
+
+/* Буква ранга (D, C, B, A, S) */
+.combo-rank {
+    font-size: 28px;
+    font-weight: 900;
+    display: inline-block;
+    letter-spacing: 1px;
+    transition: all 0.1s ease;
+}
+
+/* Динамические цвета для каждого ранга стиля */
+.rank-d { color: #9e9e9e; text-shadow: 0 0 5px #9e9e9e; } /* Dirty */
+
+.rank-c { color: #4caf50; text-shadow: 0 0 8px #4caf50; } /* Cool */
+.rank-b { color: #2196f3; text-shadow: 0 0 10px #2196f3; } /* Brutal */
+.rank-a { color: #ff9800; text-shadow: 0 0 12px #ff9800; } /* Anarchic */
+.rank-s { color: #f44336; text-shadow: 0 0 15px #f44336; } /* Savage! */
+
+/* Счётчик ударов рядом с рангом */
+.combo-count {
+    font-size: 14px;
+    color: #fff;
+    margin-left: 5px;
+    text-shadow: 0 0 4px #000;
+}
+
+/* Анимация вспышки при смене ранга */
+@keyframes rank-pop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.4); filter: brightness(1.5); }
+    100% { transform: scale(1); }
+}
+.rank-up-anim {
+    animation: rank-pop 0.2s ease-out;
+}
+
+/* Класс для тряски всего экрана */
+.shake-active {
+    position: relative; /* Фиксирует контейнер в своей системе координат перед тряской */
+    animation: screen-shake-anim 0.15s infinite;
+}
+
+
+@keyframes screen-shake-anim {
+    0% { transform: translate(1px, 1px) rotate(0deg); }
+    10% { transform: translate(-1px, -2px) rotate(-1deg); }
+    20% { transform: translate(-3px, 0px) rotate(1deg); }
+    30% { transform: translate(0px, 2px) rotate(0deg); }
+    40% { transform: translate(1px, -1px) rotate(1deg); }
+    50% { transform: translate(-1px, 2px) rotate(-1deg); }
+    60% { transform: translate(-3px, 1px) rotate(0deg); }
+    70% { transform: translate(2px, 1px) rotate(-1deg); }
+    80% { transform: translate(-1px, -1px) rotate(1deg); }
+    90% { transform: translate(2px, 2px) rotate(0deg); }
+    100% { transform: translate(1px, -2px) rotate(-1deg); }
+}
+
+/* Кнопка ультимейта в стиле косого параллелограмма */
+#ult-btn {
+    position: absolute;
+    right: -10px;
+    top: -5px;
+    height: 24px;
+    min-width: 35px; /* Задаем базовый размер пустого среза */
+    background: #7b1fa2;
+    color: #ffffff;
+    font-family: sans-serif;
+    font-weight: bold;
+    font-size: 12px;
+    text-transform: uppercase;
+    border: 2px solid #9c27b0;
+    transform: skewX(-20deg);
+    transition: all 0.2s ease; /* Чуть ускорим анимацию возврата */
+    opacity: 0.6;
+    pointer-events: none;
+    box-shadow: 0 0 5px rgba(156, 39, 176, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+
+/* Текст внутри выравниваем обратно, чтобы он не косил */
+#ult-btn span {
+    display: inline-block;
+    transform: skewX(20deg);
+}
+
+/* Состояние НАПОЛНЕННОЙ кнопкой (когда можно прожать ульт) */
+#ult-btn.ready {
+    opacity: 1;
+    pointer-events: auto; /* Разрешаем клики */
+    background: #9c27b0;
+    border-color: #e040fb;
+    animation: ultPulse 1.2s infinite alternate; /* Неоновый пульс */
+    cursor: pointer;
+}
+
+/* Анимация ядовитого неонового свечения */
+@keyframes ultPulse {
+    0% {
+        box-shadow: 0 0 8px #9c27b0, inset 0 0 4px #e040fb;
+        text-shadow: 0 0 2px #fff;
+    }
+    100% {
+        box-shadow: 0 0 22px #e040fb, inset 0 0 10px #9c27b0;
+        text-shadow: 0 0 8px #fff, 0 0 12px #e040fb;
+        transform: skewX(-20deg) scale(1.05); /* Слегка пульсирует в размерах */
+    }
+}
+/* Эффект при самом нажатии */
+#ult-btn.ready:active {
+    transform: skewX(-20deg) scale(0.95);
+    background: #e040fb;
+}
+
+/* ===== АПТЕЧКА ПРИ КОМБО S ===== */
+.emergency-heal {
+    position: absolute;
+    right: 15px;
+    top: 140px;
+    width: 65px;
+    height: 65px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ff0000, #cc0000);
+    border: 3px solid #ff6666;
+    box-shadow: 0 0 20px rgba(255, 0, 0, 0.8);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    transition: all 0.2s ease;
+    animation: healPulse 0.5s ease-out;
+}
+
+.emergency-heal .heal-icon {
+    font-size: 28px;
+    filter: drop-shadow(0 0 4px white);
+}
+
+.emergency-heal .heal-value {
+    font-size: 12px;
+    font-weight: bold;
+    color: white;
+    text-shadow: 0 0 4px black;
+}
+
+.emergency-heal:active {
+    transform: scale(0.9);
+}
+
+@keyframes healPulse {
+    0% {
+        transform: scale(0);
+        opacity: 0;
+    }
+    50% {
+        transform: scale(1.2);
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.emergency-heal.hidden {
+    display: none !important;
+}
+
+/* ===== НЕОНОВОЕ УВЕДОМЛЕНИЕ ОБ УРОВНЕ ===== */
+.level-notification {
+    position: fixed;
+    top: 50%;
+    left: 0;
+    right: 0;
+    text-align: center;
+    transform: translateY(-50%);
+    z-index: 1000;
+    pointer-events: none;
+    animation: slideInOut 1.5s ease-in-out forwards;
+}
+
+.level-notification.hidden {
+    display: none;
+}
+
+#level-text {
+    font-size: 48px;
+    font-weight: 900;
+    font-family: 'Impact', 'Arial Black', sans-serif;
+    font-style: italic;
+    letter-spacing: 4px;
+    background: linear-gradient(135deg, #ff9800, #ff5722);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 
+        0 0 5px #ff9800,
+        0 0 10px #ff5722,
+        0 0 20px #ff9800,
+        0 0 30px #ff5722;
+    animation: neonPulse 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes slideInOut {
+    0% {
+        opacity: 0;
+        transform: translateX(-100%) translateY(-50%);
+    }
+    15% {
+        opacity: 1;
+        transform: translateX(0) translateY(-50%);
+    }
+    85% {
+        opacity: 1;
+        transform: translateX(0) translateY(-50%);
+    }
+    100% {
+        opacity: 0;
+        transform: translateX(100%) translateY(-50%);
+        display: none;
+    }
+}
+
+@keyframes neonPulse {
+    0% {
+        text-shadow: 
+            0 0 5px #ff9800,
+            0 0 10px #ff5722,
+            0 0 20px #ff9800;
+    }
+    100% {
+        text-shadow: 
+            0 0 10px #ffcc00,
+            0 0 20px #ff9800,
+            0 0 40px #ff5722,
+            0 0 60px #ff3300;
+        letter-spacing: 6px;
+    }
+}
+
+/* Для маленьких экранов */
+@media (max-width: 600px) {
+    #level-text {
+        font-size: 32px;
+        letter-spacing: 2px;
+    }
+}
+
+/* ===== ЭКРАН GAME OVER ===== */
+.gameover-screen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.85);
+    backdrop-filter: blur(8px);
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn 0.5s ease-out;
+}
+
+.gameover-screen.hidden {
+    display: none !important;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        backdrop-filter: blur(0px);
+    }
+    to {
+        opacity: 1;
+        backdrop-filter: blur(8px);
+    }
+}
+
+.gameover-content {
+    text-align: center;
+    padding: 30px 20px;
+    background: linear-gradient(135deg, #1a1a2e, #16213e);
+    border-radius: 20px;
+    border: 2px solid #ff3333;
+    box-shadow: 0 0 50px rgba(255, 0, 0, 0.5);
+    animation: slideUp 0.5s ease-out;
+    min-width: 250px;
+}
+
+@keyframes slideUp {
+    from {
+        transform: translateY(50px);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+.gameover-title {
+    font-size: 48px;
+    font-weight: 900;
+    font-family: 'Impact', 'Arial Black', sans-serif;
+    letter-spacing: 4px;
+    background: linear-gradient(135deg, #ff0000, #ff6600);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
+    margin-bottom: 20px;
+    animation: gameoverPulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes gameoverPulse {
+    0% {
+        text-shadow: 0 0 10px rgba(255, 0, 0, 0.5);
+        letter-spacing: 4px;
+    }
+    100% {
+        text-shadow: 0 0 30px rgba(255, 0, 0, 0.9);
+        letter-spacing: 6px;
+    }
+}
+
+.gameover-stats {
+    margin: 20px 0;
+    padding: 15px;
+    background: rgba(0, 0, 0, 0.5);
+    border-radius: 12px;
+}
+
+.gameover-stats p {
+    font-size: 18px;
+    font-weight: bold;
+    color: #fff;
+    margin: 8px 0;
+    font-family: sans-serif;
+}
+
+.gameover-stats span {
+    color: #ffaa00;
+    font-size: 22px;
+}
+
+.gameover-btn {
+    background: linear-gradient(135deg, #ff3333, #cc0000);
+    border: none;
+    color: white;
+    font-size: 18px;
+    font-weight: bold;
+    padding: 12px 30px;
+    border-radius: 30px;
+    cursor: pointer;
+    font-family: sans-serif;
+    margin-top: 15px;
+    transition: all 0.2s ease;
+    box-shadow: 0 0 15px rgba(255, 0, 0, 0.5);
+}
+
+.gameover-btn:active {
+    transform: scale(0.95);
+    box-shadow: 0 0 5px rgba(255, 0, 0, 0.5);
+}
+
+@media (max-width: 600px) {
+    .gameover-title {
+        font-size: 36px;
+    }
+    .gameover-stats p {
+        font-size: 14px;
+    }
+    .gameover-stats span {
+        font-size: 18px;
+    }
+    .gameover-btn {
+        font-size: 16px;
+        padding: 10px 25px;
+    }
+}
+/* ===== ГЛАВНЫЙ ЭКРАН МЕНЮ (без квадрата) ===== */
+.main-menu {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(135deg, #0a0a1a, #0f0f2a);
+    z-index: 5000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    animation: menuFadeIn 0.5s ease-out;
+}
+
+.main-menu.hidden {
+    display: none !important;
+}
+
+@keyframes menuFadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.game-title {
+    font-size: 48px;
+    font-weight: 900;
+    font-family: 'Impact', 'Arial Black', sans-serif;
+    letter-spacing: 4px;
+    background: linear-gradient(135deg, #00ccff, #ff00ff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 30px rgba(0, 204, 255, 0.5);
+    margin-bottom: 10px;
+    animation: titlePulse 1.5s ease-in-out infinite alternate;
+}
+
+@keyframes titlePulse {
+    0% {
+        text-shadow: 0 0 20px rgba(0, 204, 255, 0.3);
+        letter-spacing: 4px;
+    }
+    100% {
+        text-shadow: 0 0 50px rgba(255, 0, 255, 0.6);
+        letter-spacing: 6px;
+    }
+}
+
+.game-subtitle {
+    font-size: 28px;
+    font-weight: bold;
+    font-family: 'Impact', 'Arial Black', sans-serif;
+    background: linear-gradient(135deg, #ff00ff, #ff6600);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    margin-bottom: 40px;
+    letter-spacing: 2px;
+}
+
+.menu-btn {
+    background: linear-gradient(135deg, #ff00ff, #cc00ff);
+    border: none;
+    color: white;
+    font-size: 24px;
+    font-weight: bold;
+    font-family: 'Impact', 'Arial Black', sans-serif;
+    padding: 15px 50px;
+    border-radius: 50px;
+    cursor: pointer;
+    letter-spacing: 3px;
+    transition: all 0.2s ease;
+    box-shadow: 0 0 30px rgba(255, 0, 255, 0.5);
+    margin-bottom: 30px;
+}
+
+.menu-btn:active {
+    transform: scale(0.95);
+    box-shadow: 0 0 15px rgba(255, 0, 255, 0.8);
+}
+
+.menu-version {
+    font-size: 12px;
+    color: #8888aa;
+    font-family: monospace;
+    letter-spacing: 1px;
+}
+
+@media (max-width: 600px) {
+    .game-title {
+        font-size: 36px;
+    }
+    .game-subtitle {
+        font-size: 22px;
+    }
+    .menu-btn {
+        font-size: 20px;
+        padding: 12px 40px;
+    }
+}
+
+/* ===== КНОПКА СЛОУМО ===== */
+.slowmo-btn {
+    position: absolute;
+    right: 15px;
+    top: 220px;
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #00aaff, #0066cc);
+    border: 3px solid #88ccff;
+    box-shadow: 0 0 20px rgba(0, 170, 255, 0.8);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    transition: all 0.2s ease;
+    animation: slowmoPulse 0.5s ease-out;
+}
+
+.slowmo-btn .slowmo-icon {
+    font-size: 28px;
+    filter: drop-shadow(0 0 4px white);
+}
+
+.slowmo-btn .slowmo-value {
+    font-size: 10px;
+    font-weight: bold;
+    color: white;
+    text-shadow: 0 0 4px black;
+}
+
+.slowmo-btn:active {
+    transform: scale(0.9);
+}
+
+.slowmo-btn.hidden {
+    display: none !important;
+}
+
+@keyframes slowmoPulse {
+    0% {
+        transform: scale(0);
+        opacity: 0;
+    }
+    50% {
+        transform: scale(1.2);
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+/* ===== СЛОУМО ЭФФЕКТ (только свечение, без сетки) ===== */
+.slowmo-ring {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1500;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.slowmo-ring.active {
+    opacity: 1;
+    backdrop-filter: blur(1px);  /* 👈 10% размытия экрана */
+}
+
+/* Основное размытое свечение по краям */
+.slowmo-ring .blur-edges {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    box-shadow: inset 0 0 80px 40px rgba(0, 150, 255, 0.4);
+    filter: blur(8px);
+}
+
+/* Волна искажения (легкая пульсация) */
+.slowmo-ring .distortion {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle at 50% 50%, 
+        transparent 40%, 
+        rgba(100, 200, 255, 0.15) 70%,
+        rgba(0, 150, 255, 0.25) 100%);
+    animation: pulseWave 2s ease-in-out infinite;
+}
+
+/* Боковые блики (как "сжатие" поля зрения) */
+.slowmo-ring .vignette {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(ellipse at center, 
+        transparent 30%, 
+        rgba(0, 100, 200, 0.2) 100%);
+}
+
+/* Лёгкое искажение перспективы (эффект "сжатия") */
+.slowmo-ring .perspective {
+    position: absolute;
+    top: -5%;
+    left: -5%;
+    width: 110%;
+    height: 110%;
+    background: radial-gradient(ellipse at center, 
+        transparent 50%, 
+        rgba(0, 100, 200, 0.1) 100%);
+    transform: scale(1.02);
+    animation: perspectivePulse 2s ease-in-out infinite alternate;
+}
+
+/* Анимации */
+@keyframes pulseWave {
+    0% {
+        opacity: 0.4;
+        transform: scale(1);
+    }
+    100% {
+        opacity: 0.8;
+        transform: scale(1.03);
+    }
+}
+
+@keyframes perspectivePulse {
+    0% {
+        transform: scale(1);
+        opacity: 0.3;
+    }
+    100% {
+        transform: scale(1.03);
+        opacity: 0.6;
+    }
+}
+
+@keyframes purchaseNotify {
+    0% {
+        opacity: 0;
+        transform: translateX(-50%) scale(0.8);
+    }
+    20% {
+        opacity: 1;
+        transform: translateX(-50%) scale(1.1);
+    }
+    80% {
+        opacity: 1;
+        transform: translateX(-50%) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translateX(-50%) scale(0.8);
+    }
+}
+
+@keyframes goldFlash {
+    0% {
+        text-shadow: 0 0 0 #ffd700;
+        color: #ffd700;
+    }
+    50% {
+        text-shadow: 0 0 15px #ffaa00;
+        color: #ffffff;
+    }
+    100% {
+        text-shadow: 0 0 0 #ffd700;
+        color: #ffd700;
+    }
+}
