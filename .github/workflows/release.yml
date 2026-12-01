@@ -1,4 +1,4 @@
-name: Generate Keystore and Build
+name: Build and Sign for RuStore
 
 on:
   workflow_dispatch:
@@ -24,22 +24,19 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Create keystore and print Base64
+      - name: Restore keystore from secret
         run: |
-          keytool -genkeypair -v \
+          if [ -z "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "ERROR: KEYSTORE_BASE64 secret is empty!"
+            exit 1
+          fi
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '[:space:]' | base64 -d > release.keystore
+          keytool -list -v \
             -keystore release.keystore \
             -alias taptest \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
             -storepass 123456 \
-            -keypass 123456 \
-            -dname "CN=TapTest, OU=Indie, O=Dev, L=City, S=State, C=RU"
-
-          echo "=== COPY BASE64 START ==="
-          base64 -w 0 release.keystore
-          echo ""
-          echo "=== COPY BASE64 END ==="
+            -keypass 123456 > /dev/null
+          echo "Keystore restored and verified!"
 
       - name: Prepare web assets and Capacitor
         run: |
@@ -57,7 +54,7 @@ jobs:
           chmod +x gradlew
           ./gradlew bundleRelease assembleRelease --no-daemon
 
-      - name: Sign AAB with jarsigner
+      - name: Sign AAB and APK
         run: |
           AAB_PATH=$(find android/app/build/outputs/bundle/release -name "*.aab" | head -n 1)
           jarsigner -verbose \
@@ -71,10 +68,22 @@ jobs:
 
           jarsigner -verify -verbose -certs "$AAB_PATH"
 
-      - name: Upload Artifacts
+          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
+          APK_PATH=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks release.keystore \
+            --ks-key-alias taptest \
+            --ks-pass pass:123456 \
+            --key-pass pass:123456 \
+            --out android/app/build/outputs/apk/release/app-release-signed.apk \
+            "$APK_PATH"
+
+          "$BUILD_TOOLS/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release-signed.apk
+
+      - name: Upload Release Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: release-files
+          name: rustore-release-files
           path: |
             android/app/build/outputs/bundle/release/*.aab
-            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/apk/release/app-release-signed.apk
