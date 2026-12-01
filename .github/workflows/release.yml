@@ -26,36 +26,23 @@ jobs:
 
       - name: Prepare keystore, web assets & Capacitor
         run: |
-          STORE_PASS="${{ secrets.STORE_PASSWORD }}"
-          KEY_PASS="${{ secrets.KEY_PASSWORD }}"
-          KEY_ALIAS_NAME="${{ secrets.KEY_ALIAS }}"
-
-          if [ -z "$STORE_PASS" ]; then STORE_PASS="store123"; fi
-          if [ -z "$KEY_PASS" ]; then KEY_PASS="key123"; fi
-          if [ -z "$KEY_ALIAS_NAME" ]; then KEY_ALIAS_NAME="taptest"; fi
-
           if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
-            echo "Found KEYSTORE_BASE64 secret, decoding keystore..."
             echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '[:space:]' | base64 -d > release.keystore
           else
-            echo "KEYSTORE_BASE64 not set yet. Generating a fresh release keystore..."
             keytool -genkeypair -v \
               -keystore release.keystore \
-              -alias "$KEY_ALIAS_NAME" \
+              -alias taptest \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -storepass "$STORE_PASS" \
-              -keypass "$KEY_PASS" \
+              -storepass 123456 \
+              -keypass 123456 \
               -dname "CN=TapTest, OU=Indie, O=Dev, L=City, S=State, C=RU"
-            echo "=== COPY BASE64 BELOW TO SECRET KEYSTORE_BASE64 ==="
+            echo "=== BASE64 START ==="
             base64 -w 0 release.keystore
             echo ""
-            echo "=== END BASE64 ==="
+            echo "=== BASE64 END ==="
           fi
-
-          ls -lh release.keystore
-          keytool -list -v -keystore release.keystore -storepass "$STORE_PASS" | head -n 12
 
           mkdir -p www
           cp index.html www/
@@ -67,21 +54,13 @@ jobs:
 
       - name: Sign and Build APK & AAB
         run: |
-          STORE_PASS="${{ secrets.STORE_PASSWORD }}"
-          KEY_PASS="${{ secrets.KEY_PASSWORD }}"
-          KEY_ALIAS_NAME="${{ secrets.KEY_ALIAS }}"
-
-          if [ -z "$STORE_PASS" ]; then STORE_PASS="store123"; fi
-          if [ -z "$KEY_PASS" ]; then KEY_PASS="key123"; fi
-          if [ -z "$KEY_ALIAS_NAME" ]; then KEY_ALIAS_NAME="taptest"; fi
-
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease bundleRelease --no-daemon \
             -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/release.keystore \
-            -Pandroid.injected.signing.store.password="$STORE_PASS" \
-            -Pandroid.injected.signing.key.alias="$KEY_ALIAS_NAME" \
-            -Pandroid.injected.signing.key.password="$KEY_PASS"
+            -Pandroid.injected.signing.store.password=123456 \
+            -Pandroid.injected.signing.key.alias=taptest \
+            -Pandroid.injected.signing.key.password=123456
 
       - name: Upload Release Artifacts
         uses: actions/upload-artifact@v4
