@@ -62,6 +62,9 @@ jobs:
         run: |
           if [ -f "resources/icon.png" ]; then
             RES="android/app/src/main/res"
+            # Удаляем адаптивные XML-иконки Capacitor, чтобы сработали наши PNG
+            rm -rf "$RES/mipmap-anydpi-v26"
+            
             convert "resources/icon.png" -resize 48x48   "$RES/mipmap-mdpi/ic_launcher.png"
             convert "resources/icon.png" -resize 72x72   "$RES/mipmap-hdpi/ic_launcher.png"
             convert "resources/icon.png" -resize 96x96   "$RES/mipmap-xhdpi/ic_launcher.png"
@@ -73,10 +76,13 @@ jobs:
             cp "$RES/mipmap-xhdpi/ic_launcher.png"  "$RES/mipmap-xhdpi/ic_launcher_round.png"
             cp "$RES/mipmap-xxhdpi/ic_launcher.png" "$RES/mipmap-xxhdpi/ic_launcher_round.png"
             cp "$RES/mipmap-xxxhdpi/ic_launcher.png" "$RES/mipmap-xxxhdpi/ic_launcher_round.png"
-            echo "Launcher icons generated from resources/icon.png!"
+            echo "Launcher icons generated successfully!"
           else
-            echo "WARNING: resources/icon.png not found, using default Capacitor icon."
+            echo "ERROR: resources/icon.png not found!"
+            ls -la resources/ || true
+            exit 1
           fi
+
 
       - name: Bump versionCode for updates
         run: |
