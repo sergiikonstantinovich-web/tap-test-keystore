@@ -1,4 +1,4 @@
-name: Test Release Build
+name: Generate Keystore and Build
 
 on:
   workflow_dispatch:
@@ -24,26 +24,25 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Prepare keystore, web assets & Capacitor
+      - name: Create keystore and print Base64
         run: |
-          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '[:space:]' | base64 -d > release.keystore
-          else
-            keytool -genkeypair -v \
-              -keystore release.keystore \
-              -alias taptest \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -storepass 123456 \
-              -keypass 123456 \
-              -dname "CN=TapTest, OU=Indie, O=Dev, L=City, S=State, C=RU"
-            echo "=== BASE64 START ==="
-            base64 -w 0 release.keystore
-            echo ""
-            echo "=== BASE64 END ==="
-          fi
+          keytool -genkeypair -v \
+            -keystore release.keystore \
+            -alias taptest \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass 123456 \
+            -keypass 123456 \
+            -dname "CN=TapTest, OU=Indie, O=Dev, L=City, S=State, C=RU"
 
+          echo "=== COPY BASE64 START ==="
+          base64 -w 0 release.keystore
+          echo ""
+          echo "=== COPY BASE64 END ==="
+
+      - name: Prepare web assets and Capacitor
+        run: |
           mkdir -p www
           cp index.html www/
 
@@ -52,20 +51,30 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Sign and Build APK & AAB
+      - name: Build AAB and APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease bundleRelease --no-daemon \
-            -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/release.keystore \
-            -Pandroid.injected.signing.store.password=123456 \
-            -Pandroid.injected.signing.key.alias=taptest \
-            -Pandroid.injected.signing.key.password=123456
+          ./gradlew bundleRelease assembleRelease --no-daemon
 
-      - name: Upload Release Artifacts
+      - name: Sign AAB with jarsigner
+        run: |
+          AAB_PATH=$(find android/app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+          jarsigner -verbose \
+            -sigalg SHA256withRSA \
+            -digestalg SHA-256 \
+            -keystore release.keystore \
+            -storepass 123456 \
+            -keypass 123456 \
+            "$AAB_PATH" \
+            taptest
+
+          jarsigner -verify -verbose -certs "$AAB_PATH"
+
+      - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: tap-test-release
+          name: release-files
           path: |
-            android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/apk/release/*.apk
